@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Бесконечный уровень мотоцикла с рекордом</title>
+<style>
+  body, html {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #eef;
+    font-family: Arial, sans-serif;
+  }
+
+  #field {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #motorcycle {
+    position: absolute;
+    width: 50px;
+    height: 25px;
+    background-color: blue;
+    border-radius: 5px;
+    top: 50%;
+    left: 20%;
+    transform: translate(0, -50%);
+  }
+
+  .obstacle {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    background-color: red;
+    border-radius: 5px;
+  }
+
+  #explosion {
+    position: absolute;
+    width: 80px;
+    height: 80px;
+    background-color: orange;
+    border-radius: 50%;
+    display: none;
+    pointer-events: none;
+  }
+
+  #gameover {
+    position: absolute;
+    top: 40%;
+    width: 100%;
+    text-align: center;
+    font-size: 3rem;
+    color: darkred;
+    display: none;
+    user-select: none;
+  }
+
+  #scoreBoard {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.5rem;
+    color: #222;
+    background: rgba(255,255,255,0.7);
+    padding: 5px 15px;
+    border-radius: 10px;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<div id="field">
+  <div id="motorcycle"></div>
+  <div id="explosion"></div>
+  <div id="gameover">Взрыв! Игра окончена</div>
+  <div id="scoreBoard">
+    Пройдено: <span id="score">0</span> м
+    &nbsp;&nbsp;|&nbsp;&nbsp; Рекорд: <span id="record">0</span> м
+  </div>
+</div>
+
+<script>
+const field = document.getElementById('field');
+const moto = document.getElementById('motorcycle');
+const explosion = document.getElementById('explosion');
+const gameoverText = document.getElementById('gameover');
+
+const scoreElem = document.getElementById('score');
+const recordElem = document.getElementById('record');
+
+const obstacles = [];
+const obstacleCount = 10;
+let obstacleSpeed = 4;
+
+let posX = window.innerWidth * 0.2;
+let posY = window.innerHeight / 2;
+
+const motoWidth = 50;
+const motoHeight = 25;
+
+let isGameOver = false;
+let distance = 0;     // пройденное расстояние (в метрах)
+let speedMeterPerFrame = 1; // примерно м за один кадр, настройте под себя
+
+let keys = {};
+
+// Рекорд берём из localStorage или 0
+let record = localStorage.getItem('motoRecord') || 0;
+record = Number(record);
+recordElem.textContent = record;
+
+for (let i = 0; i < obstacleCount; i++) {
+  const obs = document.createElement('div');
+  obs.className = 'obstacle';
+  resetObstacle(obs);
+  field.appendChild(obs);
+  obstacles.push(obs);
+}
+
+updatePosition();
+
+window.addEventListener('keydown', (e) => {
+  if (isGameOver) return;
+  keys[e.key] = true;
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.key] = false;
+});
+
+function resetObstacle(obs) {
+  const x = Math.random() * (window.innerWidth - 40);
+  const y = -Math.random() * window.innerHeight;
+  obs.style.left = x + 'px';
+  obs.style.top = y + 'px';
+}
+
+function updatePosition() {
+  if (keys['ArrowUp']) if (posY - 5 >= 0) posY -= 5;
+  if (keys['ArrowDown']) if (posY + 5 + motoHeight <= window.innerHeight) posY += 5;
+  if (keys['ArrowLeft']) if (posX - 5 >= 0) posX -= 5;
+  if (keys['ArrowRight']) if (posX + 5 + motoWidth <= window.innerWidth) posX += 5;
+
+  moto.style.left = posX + 'px';
+  moto.style.top = posY + 'px';
+}
+
+function gameLoop() {
+  if (isGameOver) return;
+
+  obstacles.forEach(obs => {
+    let top = parseFloat(obs.style.top);
+    top += obstacleSpeed;
+    if (top > window.innerHeight) {
+      resetObstacle(obs);
+    } else {
+      obs.style.top = top + 'px';
+    }
+  });
+
+  checkCollision();
+
+  updatePosition();
+
+  // Считаем пройденное расстояние
+  distance += speedMeterPerFrame;
+  scoreElem.textContent = Math.floor(distance);
+
+  // Обновляем рекорд если нужно
+  if (distance > record) {
+    record = Math.floor(distance);
+    recordElem.textContent = record;
+    localStorage.setItem('motoRecord', record);
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+function checkCollision() {
+  const motoRect = {
+    left: posX,
+    top: posY,
+    right: posX + motoWidth,
+    bottom: posY + motoHeight
+  };
+
+  for (let obs of obstacles) {
+    const rect = obs.getBoundingClientRect();
+    if (
+      motoRect.left < rect.right &&
+      motoRect.right > rect.left &&
+      motoRect.top < rect.bottom &&
+      motoRect.bottom > rect.top
+    ) {
+      triggerExplosion(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      break;
+    }
+  }
+}
+
+function triggerExplosion(x, y) {
+  isGameOver = true;
+  explosion.style.left = x + 'px';
+  explosion.style.top = y + 'px';
+  explosion.style.display = 'block';
+
+  moto.style.display = 'none';
+
+  gameoverText.style.display = 'block';
+}
+
+// Старт игры
+updatePosition();
+gameLoop();
+</script>
+</body>
+</html>
